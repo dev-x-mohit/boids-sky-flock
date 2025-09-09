@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boids Sky Flock — Craig Reynolds Flocking Sandbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="min-h-screen bg-[#f1f5f9] text-[#1e293b] selection:bg-[#0f766e]/20">
+  <div class="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-3 p-3 sm:p-4 lg:p-5">
+    <!-- Top Header -->
+    <header class="nordic-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+      <div class="flex items-center gap-3">
+        <!-- Unique SVG Brand Logo -->
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0f766e] text-white shadow-sm">
+          <svg viewBox="0 0 36 36" class="h-6 w-6" fill="none" aria-hidden="true">
+            <path
+              d="M7 22L18 8L29 22L18 18.5L7 22Z"
+              fill="currentColor"
+              fill-opacity="0.95"
+            />
+            <path
+              d="M4 13L11 9.5L8.5 16L4 13Z"
+              fill="#99f6e4"
+              fill-opacity="0.9"
+            />
+            <path
+              d="M25 27.5L32 24L29.5 30.5L25 27.5Z"
+              fill="#99f6e4"
+              fill-opacity="0.85"
+            />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-extrabold tracking-tight text-[#1e293b] sm:text-xl">
+              Boids Sky Flock
+            </h1>
+            <span class="rounded-full bg-[#0f766e]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e]">
+              Reynolds 1986
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">
+            Interactive Separation, Alignment &amp; Cohesion sky-herding sandbox
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Selector & Quick Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex rounded-xl bg-slate-200/70 p-1" role="group" aria-label="Game Mode">
+          <button
+            type="button"
+            data-mode="sandbox"
+            class="mode-btn nordic-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600"
+          >
+            Sandbox
+          </button>
+          <button
+            type="button"
+            data-mode="herding"
+            class="mode-btn nordic-btn rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#0f766e] shadow-xs"
+          >
+            Herding
+          </button>
+          <button
+            type="button"
+            data-mode="hawk-storm"
+            class="mode-btn nordic-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600"
+          >
+            Hawk Storm
+          </button>
+        </div>
+
+        <button
+          id="btn-mute"
+          type="button"
+          class="nordic-btn flex items-center gap-1.5 rounded-xl border border-slate-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white"
+          title="Toggle Sound (M)"
+        >
+          <span id="mute-icon" aria-hidden="true">🔊</span>
+          <span id="mute-label">Sound On</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
+      <!-- Left / Center: Interactive Sky Canvas + Telemetry HUD -->
+      <section class="flex flex-col gap-3 lg:col-span-8 xl:col-span-9">
+        <div class="nordic-card relative flex-1 overflow-hidden rounded-2xl min-h-[420px] sm:min-h-[540px] lg:min-h-[600px]">
+          <canvas id="sky-canvas" aria-label="Boids Sky Flock simulation canvas"></canvas>
+
+          <!-- Top-Left Live Algorithm Telemetry HUD -->
+          <div class="nordic-hud pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl px-3.5 py-2 text-xs">
+            <div>
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Score</span>
+              <div id="hud-score" class="font-mono-num text-sm font-bold text-[#0f766e]">0</div>
+            </div>
+            <div class="h-6 w-px bg-slate-200"></div>
+            <div>
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Gates</span>
+              <div id="hud-gates" class="font-mono-num text-sm font-bold text-amber-600">0</div>
+            </div>
+            <div class="h-6 w-px bg-slate-200"></div>
+            <div>
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Cohesion</span>
+              <div id="hud-order" class="font-mono-num text-sm font-bold text-slate-700">0.00</div>
+            </div>
+            <div class="h-6 w-px bg-slate-200 hidden sm:block"></div>
+            <div class="hidden sm:block">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Avg Speed</span>
+              <div id="hud-speed" class="font-mono-num text-sm font-bold text-slate-700">0.0</div>
+            </div>
+            <div class="h-6 w-px bg-slate-200 hidden md:block"></div>
+            <div class="hidden md:block">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">FPS</span>
+              <div id="hud-fps" class="font-mono-num text-sm font-bold text-slate-700">60</div>
+            </div>
+          </div>
+
+          <!-- Top-Right Click Tool Selector -->
+          <div class="nordic-hud absolute top-3 right-3 flex items-center gap-1 rounded-xl p-1">
+            <button
+              id="tool-wind"
+              type="button"
+              class="tool-btn nordic-btn rounded-lg bg-[#0f766e] px-2.5 py-1 text-xs font-semibold text-white"
+              title="Left-click places a Wind Attractor"
+            >
+              🌬️ Wind
+            </button>
+            <button
+              id="tool-hawk"
+              type="button"
+              class="tool-btn nordic-btn rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              title="Left-click spawns a Hawk Predator (or right-click anytime)"
+            >
+              🦅 Hawk
+            </button>
+            <button
+              id="btn-clear-forces"
+              type="button"
+              class="nordic-btn rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              title="Clear all wind attractors & hawks"
+            >
+              Clear
+            </button>
+          </div>
+
+          <!-- Bottom-Left Status Pill -->
+          <div class="nordic-hud pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-xl px-3 py-1.5 text-[11px] text-slate-600">
+            <span id="status-dot" class="h-2 w-2 rounded-full bg-emerald-500"></span>
+            <span id="status-text">Flocking active · Click to place Wind, Right-click for Hawk</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Controls, Steering Parameters & Legend -->
+      <aside class="flex flex-col gap-3 lg:col-span-4 xl:col-span-3">
+        <!-- Simulation Transport Controls -->
+        <div class="nordic-card rounded-2xl p-4">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Simulation</h2>
+            <span id="flock-count-badge" class="font-mono-num rounded-md bg-slate-200/70 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+              75 boids
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              id="btn-play-pause"
+              type="button"
+              class="nordic-btn flex items-center justify-center gap-1.5 rounded-xl bg-[#0f766e] px-3 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#115e59]"
+            >
+              <span id="play-icon">⏸</span>
+              <span id="play-label">Pause</span>
+            </button>
+            <button
+              id="btn-step"
+              type="button"
+              class="nordic-btn flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              disabled
+            >
+              ⏭ Step
+            </button>
+            <button
+              id="btn-autosolve"
+              type="button"
+              class="nordic-btn flex items-center justify-center gap-1.5 rounded-xl border border-[#0f766e]/35 bg-[#0f766e]/10 px-3 py-2 text-xs font-semibold text-[#0f766e] hover:bg-[#0f766e]/15"
+            >
+              ✨ Auto-Solve
+            </button>
+            <button
+              id="btn-reset"
+              type="button"
+              class="nordic-btn flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              ↺ Reset
+            </button>
+          </div>
+
+          <!-- Vector Overlay Toggle -->
+          <label class="mt-3 flex cursor-pointer items-center justify-between rounded-xl border border-slate-200/90 bg-white/70 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-white">
+            <span>Velocity &amp; Force Vectors</span>
+            <input
+              id="toggle-vectors"
+              type="checkbox"
+              class="h-4 w-4 accent-[#0f766e] cursor-pointer"
+            />
+          </label>
+        </div>
+
+        <!-- Reynolds Steering Parameters -->
+        <div class="nordic-card flex flex-col gap-3.5 rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Steering Weights</h2>
+            <button
+              id="btn-preset-balanced"
+              type="button"
+              class="text-[11px] font-semibold text-[#0f766e] hover:underline"
+            >
+              Default
+            </button>
+          </div>
+
+          <div>
+            <div class="mb-1 flex items-center justify-between text-xs">
+              <span class="flex items-center gap-1.5 font-semibold text-slate-700">
+                <span class="h-2 w-2 rounded-full bg-[#e11d48]"></span>
+                Separation
+              </span>
+              <span id="val-separation" class="font-mono-num font-semibold text-slate-600">1.45</span>
+            </div>
+            <input id="slider-separation" type="range" min="0" max="3" step="0.05" value="1.45" class="nordic-slider" />
+          </div>
+
+          <div>
+            <div class="mb-1 flex items-center justify-between text-xs">
+              <span class="flex items-center gap-1.5 font-semibold text-slate-700">
+                <span class="h-2 w-2 rounded-full bg-[#0284c7]"></span>
+                Alignment
+              </span>
+              <span id="val-alignment" class="font-mono-num font-semibold text-slate-600">1.05</span>
+            </div>
+            <input id="slider-alignment" type="range" min="0" max="3" step="0.05" value="1.05" class="nordic-slider" />
+          </div>
+
+          <div>
+            <div class="mb-1 flex items-center justify-between text-xs">
+              <span class="flex items-center gap-1.5 font-semibold text-slate-700">
+                <span class="h-2 w-2 rounded-full bg-[#0f766e]"></span>
+                Cohesion
+              </span>
+              <span id="val-cohesion" class="font-mono-num font-semibold text-slate-600">1.00</span>
+            </div>
+            <input id="slider-cohesion" type="range" min="0" max="3" step="0.05" value="1.00" class="nordic-slider" />
+          </div>
+
+          <div>
+            <div class="mb-1 flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">Perception Radius</span>
+              <span id="val-perception" class="font-mono-num font-semibold text-slate-600">68 px</span>
+            </div>
+            <input id="slider-perception" type="range" min="25" max="140" step="1" value="68" class="nordic-slider" />
+          </div>
+
+          <div>
+            <div class="mb-1 flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">Flock Size</span>
+              <span id="val-flock-size" class="font-mono-num font-semibold text-slate-600">75</span>
+            </div>
+            <input id="slider-flock-size" type="range" min="20" max="150" step="5" value="75" class="nordic-slider" />
+          </div>
+        </div>
+
+        <!-- How-to-Play & Shortcuts Legend -->
+        <div class="nordic-card rounded-2xl p-4 text-xs text-slate-600">
+          <h2 class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">How to Play</h2>
+          <ul class="space-y-1.5 leading-relaxed">
+            <li>• <strong>Left-click</strong> sky to drop a swirling <strong>Wind Attractor</strong> and guide the flock.</li>
+            <li>• <strong>Right-click</strong> (or select Hawk) to spawn a <strong>Hawk Predator</strong> that scatters boids.</li>
+            <li>• Herd boids through glowing <strong>Sky-Gates</strong> to build score &amp; combos.</li>
+          </ul>
+          <div class="mt-3 grid grid-cols-2 gap-1.5 border-t border-slate-200/80 pt-2.5 text-[11px]">
+            <div class="flex items-center gap-1.5"><span class="kbd-chip">Space</span> Play/Pause</div>
+            <div class="flex items-center gap-1.5"><span class="kbd-chip">S</span> Step Frame</div>
+            <div class="flex items-center gap-1.5"><span class="kbd-chip">V</span> Vectors</div>
+            <div class="flex items-center gap-1.5"><span class="kbd-chip">A</span> Auto-Solve</div>
+            <div class="flex items-center gap-1.5"><span class="kbd-chip">R</span> Reset</div>
+            <div class="flex items-center gap-1.5"><span class="kbd-chip">M</span> Mute</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
